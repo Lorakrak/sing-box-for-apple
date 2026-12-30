@@ -1,0 +1,51 @@
+name: Build Official SFI for TrollStore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: 拉取完整仓库代码
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 安装 Go、gomobile 与 ldid
+        run: |
+          brew install go ldid
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$HOME/go/bin" >> $GITHUB_PATH
+
+      - name: 初始化 gomobile 并编译 Libbox 核心库
+        run: |
+          gomobile init
+          make lib_ios
+
+      - name: 无证书编译官方 SFI 应用
+        run: |
+          xcodebuild -project SFI.xcodeproj \
+            -scheme SFI \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR=$PWD/build
+
+      - name: 注入巨魔权限并打包 IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/SFI.app Payload/
+          ldid -Strollstore.entitlements Payload/SFI.app/PlugIns/Extension.appex/Extension
+          ldid -Strollstore.entitlements Payload/SFI.app/SFI
+          zip -qr SFI-TrollStore.ipa Payload
+
+      - name: 导出完整版 SFI IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SFI-TrollStore-IPA
+          path: SFI-TrollStore.ipa
