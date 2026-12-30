@@ -40,6 +40,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/SFI.app Payload/
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName krak" Payload/SFI.app/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string krak" Payload/SFI.app/Info.plist
+          find Payload/SFI.app -name "InfoPlist.strings" -exec /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName krak" {} \; || true
           ldid -Strollstore.entitlements Payload/SFI.app/PlugIns/Extension.appex/Extension
           ldid -Strollstore.entitlements Payload/SFI.app/SFI
           zip -qr SFI-TrollStore.ipa Payload
